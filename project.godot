@@ -12,11 +12,14 @@ config_version=5
 
 config/name="Mercado Negro"
 config/description="Trading tycoon vertical slice — see ../GDD_Mercado_Paralelo.md"
+config/version="0.1.0"
 run/main_scene="res://scenes/Title.tscn"
+run/low_processor_mode=true
 config/features=PackedStringArray("4.6", "Mobile")
 boot_splash/bg_color=Color(0.055, 0.043, 0.094, 1)
-boot_splash/show_image=false
-config/icon="res://art/icon.svg"
+boot_splash/stretch_mode=0
+boot_splash/image="res://art/logo.png"
+config/icon="res://art/icon.png"
 
 [autoload]
 
@@ -42,6 +45,11 @@ window/size/window_width_override=540
 window/size/window_height_override=960
 window/stretch/mode="canvas_items"
 window/handheld/orientation=1
+
+[input_devices]
+
+pointing/emulate_mouse_from_touch=true
+pointing/emulate_touch_from_mouse=true
 
 [physics]
 

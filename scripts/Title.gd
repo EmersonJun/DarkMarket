@@ -44,7 +44,9 @@ func _build() -> void:
 	add_child(pad)
 
 	var mascot := TextureRect.new()
-	if ResourceLoader.exists("res://art/mascot.svg"):
+	if ResourceLoader.exists("res://art/mascot.png"):
+		mascot.texture = load("res://art/mascot.png")
+	elif ResourceLoader.exists("res://art/mascot.svg"):
 		mascot.texture = load("res://art/mascot.svg")
 	mascot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	mascot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -53,10 +55,15 @@ func _build() -> void:
 	col.add_child(mascot)
 	_bob(mascot)
 
-	var l1 := _word("MERCADO", 100, Color.WHITE)
-	var l2 := _word("NEGRO", 112, Style.C_GOLD)
-	col.add_child(l1)
-	col.add_child(l2)
+	var logo := TextureRect.new()
+	if ResourceLoader.exists("res://art/logo.png"):
+		logo.texture = load("res://art/logo.png")
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	logo.custom_minimum_size = Vector2(0, 320)
+	logo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_child(logo)
+	_bob_logo(logo)
 
 	var tag := Label.new()
 	tag.text = "Todo império começa no escuro"
@@ -75,21 +82,16 @@ func _build() -> void:
 	start.pressed.connect(_start)
 	col.add_child(start)
 
-func _word(text: String, size: int, color: Color) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	Style.use_display(l, size)
-	l.add_theme_color_override("font_color", color)
-	l.add_theme_color_override("font_outline_color", Color("05050a"))
-	l.add_theme_constant_override("outline_size", 16)
-	return l
-
 func _bob(node: Control) -> void:
 	node.pivot_offset = Vector2(node.custom_minimum_size.x * 0.5, 230)
 	var tw := node.create_tween().set_loops().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_property(node, "position:y", 14.0, 1.4).as_relative()
 	tw.tween_property(node, "position:y", -14.0, 1.4).as_relative()
+
+func _bob_logo(node: Control) -> void:
+	var tw := node.create_tween().set_loops().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(node, "position:y", 6.0, 1.8).as_relative()
+	tw.tween_property(node, "position:y", -6.0, 1.8).as_relative()
 
 func _start() -> void:
 	get_tree().change_scene_to_file("res://scenes/Main.tscn")

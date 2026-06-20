@@ -82,8 +82,42 @@ func _ready() -> void:
 	_on_city_changed(GameState.current_city_id)
 	_toast("Toque num posto cheio para coletar. Melhore para crescer!")
 	set_process(true)
+	set_process_unhandled_input(true)
 	_maybe_welcome()
 	_maybe_daily()
+	# Botao "voltar" do Android (fecha modal -> volta sub-pagina -> home -> sai com confirm).
+	get_window().go_back_requested.connect(_on_back_pressed)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		_on_back_pressed()
+		get_viewport().set_input_as_handled()
+
+var _confirming_exit: bool = false
+func _on_back_pressed() -> void:
+	# 1) Fecha modal/overlay se aberto
+	if is_instance_valid(overlay) and overlay.get_child_count() > 0:
+		for c in overlay.get_children():
+			c.queue_free()
+		_confirming_exit = false
+		return
+	# 2) Se em subpagina (mochila/prestigio/etc), volta pro Mais
+	if EXTRA_PAGES.has(current_page):
+		_show_page("mais")
+		_confirming_exit = false
+		return
+	# 3) Se nao esta na home, volta pra home
+	if current_page != "inicio":
+		_show_page("inicio")
+		_confirming_exit = false
+		return
+	# 4) Na home: pede confirmacao pra sair
+	if _confirming_exit:
+		get_tree().quit()
+		return
+	_confirming_exit = true
+	_toast("Toque em voltar de novo pra sair.")
+	get_tree().create_timer(2.0).timeout.connect(func(): _confirming_exit = false)
 
 func _process(delta: float) -> void:
 	# Header sempre visivel: count-up suave do dinheiro, taxa, faixa de prestigio.
@@ -293,7 +327,7 @@ func _build_mascot() -> void:
 	mascot_wrap.offset_bottom = -180
 	mascot_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(mascot_wrap)
-	mascot = _icon("res://art/mascot.svg", 150)
+	mascot = _mascot_icon(150)
 	mascot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mascot.modulate.a = 0.97
 	mascot_wrap.add_child(mascot)
@@ -327,11 +361,36 @@ func _mascot_react(_kind: String = "celebrate") -> void:
 func _mascot_done() -> void:
 	_mascot_busy = false
 
+func _safe_area_top() -> int:
+	# Quanto da tela fisica esta encoberto pelo status bar / notch (em px de viewport).
+	var rect: Rect2i = DisplayServer.get_display_safe_area()
+	var screen: Vector2i = DisplayServer.screen_get_size()
+	if screen.y <= 0:
+		return 0
+	var top_phys: int = maxi(0, rect.position.y)
+	# Converte px fisicos -> px do viewport (1080x1920).
+	var vh: float = float(get_viewport().size.y)
+	if vh <= 0.0:
+		vh = 1920.0
+	return int(round(float(top_phys) * vh / float(screen.y)))
+
+func _safe_area_bottom() -> int:
+	var rect: Rect2i = DisplayServer.get_display_safe_area()
+	var screen: Vector2i = DisplayServer.screen_get_size()
+	if screen.y <= 0:
+		return 0
+	var bottom_phys: int = maxi(0, screen.y - (rect.position.y + rect.size.y))
+	var vh: float = float(get_viewport().size.y)
+	if vh <= 0.0:
+		vh = 1920.0
+	return int(round(float(bottom_phys) * vh / float(screen.y)))
+
 func _build_header() -> Control:
 	var header := MarginContainer.new()
 	header.add_theme_constant_override("margin_left", 28)
 	header.add_theme_constant_override("margin_right", 28)
-	header.add_theme_constant_override("margin_top", 40)
+	# Topo = 40 px de design + safe-area do device (status bar / notch no Android).
+	header.add_theme_constant_override("margin_top", 40 + _safe_area_top())
 	header.add_theme_constant_override("margin_bottom", 12)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
@@ -400,6 +459,23 @@ func _icon(path: String, size: int) -> TextureRect:
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	return t
 
+func _mascot_texture() -> Texture2D:
+	if ResourceLoader.exists("res://art/mascot.png"):
+		return load("res://art/mascot.png")
+	if ResourceLoader.exists("res://art/mascot.svg"):
+		return load("res://art/mascot.svg")
+	return null
+
+func _mascot_icon(size: int) -> TextureRect:
+	var t := TextureRect.new()
+	var tex: Texture2D = _mascot_texture()
+	if tex:
+		t.texture = tex
+	t.custom_minimum_size = Vector2(size, size)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	return t
+
 func _build_toast() -> Control:
 	var m := MarginContainer.new()
 	m.add_theme_constant_override("margin_left", 24)
@@ -433,7 +509,8 @@ func _build_bottom_nav() -> PanelContainer:
 	sb.content_margin_left = 8
 	sb.content_margin_right = 8
 	sb.content_margin_top = 10
-	sb.content_margin_bottom = 10
+	# Bottom = 10 px de design + safe-area do device (gesture bar no Android).
+	sb.content_margin_bottom = 10 + _safe_area_bottom()
 	nav.add_theme_stylebox_override("panel", sb)
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 4)
@@ -737,7 +814,7 @@ func _post_card(city_id: String) -> PanelContainer:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 12)
 	box.add_child(top)
-	top.add_child(_icon("res://art/mascot.svg", 96))
+	top.add_child(_mascot_icon(96))
 	var namebox := VBoxContainer.new()
 	namebox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	namebox.add_theme_constant_override("separation", 2)
